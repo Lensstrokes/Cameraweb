@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>💕 My Moments</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #1a0a10;
+  font-family: 'Cormorant Garamond', serif;
+}
+
+/* ── CAMERA FULLSCREEN ── */
+#cam-wrap {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: #0d0608;
+}
+
+#video {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* mirror selfie */
+  transition: opacity 0.6s;
+}
+#video.loading { opacity: 0; }
+
+/* vignette overlay */
+#cam-wrap::after {
+  content: '';
+  position: absolute; inset: 0; z-index: 1;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(10,2,6,0.75) 100%);
+  pointer-events: none;
+}
+
+/* ── NO CAMERA STATE ── */
+#no-cam {
+  position: absolute; inset: 0; z-index: 2;
+  display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 1.2rem; text-align: center; padding: 2rem;
+  background: linear-gradient(160deg, #1a0a10, #2d0d1a);
+}
+#no-cam .nc-icon { font-size: 3.5rem; opacity: 0.6; }
+#no-cam .nc-title {
+  font-size: 1.4rem; color: #f9a8d4; font-style: italic; letter-spacing: 0.05em;
+}
+#no-cam .nc-msg {
+  font-size: 0.9rem; color: rgba(249,168,212,0.6); line-height: 1.6; max-width: 280px;
+  font-style: normal; font-family: sans-serif; font-size: 0.82rem;
+}
+#retry-btn {
+  margin-top: 0.5rem; padding: 12px 28px; border-radius: 50px;
+  background: linear-gradient(135deg, #e91e8c, #ff6b9d);
+  color: white; border: none; cursor: pointer;
+  font-size: 0.95rem; font-family: 'Cormorant Garamond', serif;
+  font-style: italic; letter-spacing: 0.06em;
+  box-shadow: 0 4px 20px rgba(233,30,140,0.4);
+}
+
+/* ── TOP BAR ── */
+#topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: env(safe-area-inset-top, 0) 1.2rem 0;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
+  padding-bottom: 14px;
+  background: linear-gradient(to bottom, rgba(10,2,6,0.7) 0%, transparent 100%);
+}
+
+/* hamburger */
+#menu-btn {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: rgba(255,255,255,0.1); backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.2);
+  cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 5px;
+  transition: background 0.2s;
+}
+#menu-btn:active { background: rgba(233,30,140,0.3); }
+.bar {
+  width: 20px; height: 1.5px;
+  background: white; border-radius: 2px;
+  transition: transform 0.35s cubic-bezier(0.23,1,0.32,1), opacity 0.25s;
+  transform-origin: center;
+}
+/* X state */
+#menu-btn.open .bar:nth-child(1) { transform: translateY(6.5px) rotate(45deg); }
+#menu-btn.open .bar:nth-child(2) { opacity: 0; transform: scaleX(0); }
+#menu-btn.open .bar:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); }
+
+.top-title {
+  font-size: 1.15rem; font-style: italic; color: rgba(255,255,255,0.85);
+  letter-spacing: 0.08em; font-weight: 300;
+  text-shadow: 0 2px 12px rgba(0,0,0,0.5);
+}
+
+/* flip btn */
+#flip-btn {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: rgba(255,255,255,0.1); backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.2);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-size: 1.2rem; transition: background 0.2s, transform 0.4s;
+}
+#flip-btn:active { background: rgba(233,30,140,0.3); transform: rotate(180deg); }
+
+/* ── SHUTTER BUTTON ── */
+#shutter-wrap {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+  display: flex; flex-direction: column;
+  align-items: center;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 36px);
+  padding-top: 20px;
+  background: linear-gradient(to top, rgba(10,2,6,0.65) 0%, transparent 100%);
+}
+
+#shutter {
+  width: 76px; height: 76px; border-radius: 50%;
+  background: white;
+  border: 4px solid rgba(233,30,140,0.8);
+  box-shadow:
+    0 0 0 6px rgba(233,30,140,0.25),
+    0 0 0 12px rgba(233,30,140,0.1),
+    0 8px 30px rgba(0,0,0,0.4);
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s, opacity 0.3s;
+  animation: shutter-pulse 2.5s ease-in-out infinite;
+  position: relative;
+}
+#shutter::after {
+  content: '';
+  position: absolute; inset: 8px; border-radius: 50%;
+  background: linear-gradient(135deg, #e91e8c, #ff6b9d);
+}
+@keyframes shutter-pulse {
+  0%,100% { box-shadow: 0 0 0 6px rgba(233,30,140,0.25), 0 0 0 12px rgba(233,30,140,0.1), 0 8px 30px rgba(0,0,0,0.4); }
+  50%      { box-shadow: 0 0 0 10px rgba(233,30,140,0.3), 0 0 0 20px rgba(233,30,140,0.08), 0 8px 30px rgba(0,0,0,0.4); }
+}
+#shutter:active { transform: scale(0.88); animation: none; }
+#shutter.fired { opacity: 0.4; pointer-events: none; animation: none; }
+
+.shutter-label {
+  margin-top: 12px; font-size: 0.78rem; font-style: italic;
+  color: rgba(255,255,255,0.5); letter-spacing: 0.12em;
+}
+
+/* ── FLASH ── */
+#flash {
+  position: fixed; inset: 0; z-index: 999;
+  background: white; pointer-events: none;
+  opacity: 0; transition: opacity 0s;
+}
+#flash.snap { opacity: 1; transition: opacity 0.5s ease-out; }
+
+/* ── FLOWER SHOWER ── */
+#shower {
+  position: fixed; inset: 0; z-index: 500;
+  pointer-events: none; overflow: hidden;
+}
+.petal {
+  position: absolute; top: -60px;
+  animation: petal-fall linear forwards;
+  will-change: transform;
+  user-select: none;
+}
+@keyframes petal-fall {
+  0%   { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translateY(115vh) rotate(900deg) scale(0.4); opacity: 0; }
+}
+
+/* ── DRAWER / NAV ── */
+#drawer-overlay {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(10,2,6,0); pointer-events: none;
+  transition: background 0.4s;
+}
+#drawer-overlay.open {
+  background: rgba(10,2,6,0.65);
+  pointer-events: auto;
+}
+
+#drawer {
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 51;
+  width: min(320px, 85vw);
+  background: linear-gradient(160deg, #1a0510 0%, #2a0d1a 50%, #1a0510 100%);
+  border-right: 1px solid rgba(233,30,140,0.2);
+  transform: translateX(-100%);
+  transition: transform 0.45s cubic-bezier(0.23,1,0.32,1);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+#drawer.open { transform: translateX(0); }
+
+/* Drawer shimmer top */
+#drawer::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 200px;
+  background: radial-gradient(ellipse at 30% 0%, rgba(233,30,140,0.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.drawer-header {
+  padding: calc(env(safe-area-inset-top, 0px) + 22px) 1.5rem 1.2rem;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  position: relative; z-index: 1;
+}
+.drawer-title {
+  font-size: 1.5rem; font-style: italic; font-weight: 300;
+  color: #f9a8d4; letter-spacing: 0.06em;
+}
+.drawer-count {
+  font-size: 0.75rem; color: rgba(249,168,212,0.5);
+  margin-top: 2px; font-style: normal; font-family: sans-serif; letter-spacing: 0.04em;
+}
+
+/* Photo grid inside drawer */
+#photo-grid {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  padding: 1rem;
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 8px; align-content: start;
+  -webkit-overflow-scrolling: touch;
+}
+#photo-grid::-webkit-scrollbar { width: 3px; }
+#photo-grid::-webkit-scrollbar-thumb { background: rgba(233,30,140,0.3); border-radius: 2px; }
+
+.photo-thumb {
+  aspect-ratio: 1; border-radius: 12px; overflow: hidden;
+  position: relative; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.07);
+  animation: thumb-in 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+  transition: transform 0.2s;
+}
+@keyframes thumb-in {
+  from { opacity: 0; transform: scale(0.7); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.photo-thumb:active { transform: scale(0.94); }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-thumb .del-btn {
+  position: absolute; top: 5px; right: 5px;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: rgba(0,0,0,0.55); border: none; cursor: pointer;
+  color: rgba(255,255,255,0.8); font-size: 0.6rem; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.2s;
+}
+.photo-thumb:hover .del-btn { opacity: 1; }
+
+.empty-state {
+  grid-column: 1/-1; text-align: center;
+  padding: 3rem 1rem; color: rgba(249,168,212,0.35);
+  font-style: italic; font-size: 1.05rem; line-height: 1.8;
+}
+
+/* ── LIGHTBOX ── */
+#lightbox {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(5,1,3,0.96);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s;
+}
+#lightbox.open { opacity: 1; pointer-events: auto; }
+#lightbox img {
+  max-width: 92vw; max-height: 88vh;
+  border-radius: 16px; object-fit: contain;
+  box-shadow: 0 8px 60px rgba(233,30,140,0.25);
+  transform: scale(0.9); transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+}
+#lightbox.open img { transform: scale(1); }
+#lb-close {
+  position: absolute; top: 1.2rem; right: 1.2rem;
+  width: 42px; height: 42px; border-radius: 50%;
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+  color: white; font-size: 1.1rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* hidden canvas */
+#canvas { display: none; }
+</style>
+</head>
+<body>
+
+<!-- Camera -->
+<div id="cam-wrap">
+  <video id="video" autoplay playsinline muted webkit-playsinline></video>
+  <canvas id="canvas"></canvas>
+
+  <!-- No camera fallback -->
+  <div id="no-cam">
+    <div class="nc-icon">📷</div>
+    <div class="nc-title">Camera not available</div>
+    <div class="nc-msg">This site needs camera permission and must be opened over <strong>HTTPS</strong>.<br><br>Host it on GitHub Pages or Netlify for camera to work on your phone.</div>
+    <button id="retry-btn" onclick="initCamera()">Try Again</button>
+  </div>
+</div>
+
+<!-- Flash -->
+<div id="flash"></div>
+
+<!-- Flower shower -->
+<div id="shower"></div>
+
+<!-- Top bar -->
+<div id="topbar">
+  <button id="menu-btn" onclick="toggleDrawer()">
+    <div class="bar"></div>
+    <div class="bar"></div>
+    <div class="bar"></div>
+  </button>
+  <div class="top-title">my moments</div>
+  <button id="flip-btn" onclick="flipCam()">🔄</button>
+</div>
+
+<!-- Shutter -->
+<div id="shutter-wrap">
+  <div id="shutter" onclick="takePhoto()"></div>
+  <div class="shutter-label">tap to capture</div>
+</div>
+
+<!-- Drawer overlay -->
+<div id="drawer-overlay" onclick="closeDrawer()"></div>
+
+<!-- Drawer -->
+<div id="drawer">
+  <div class="drawer-header">
+    <div class="drawer-title">🌸 My Photos</div>
+    <div class="drawer-count" id="drawer-count">0 moments saved</div>
+  </div>
+  <div id="photo-grid">
+    <div class="empty-state">No photos yet 🌸<br>Take your first shot!</div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div id="lightbox" onclick="closeLightbox()">
+  <img id="lb-img" src="" alt="">
+  <button id="lb-close" onclick="closeLightbox()">✕</button>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────
+let stream = null;
+let facing = 'user';
+let drawerOpen = false;
+
+// ─── CAMERA ──────────────────────────────────
+async function initCamera() {
+  const video = document.getElementById('video');
+  const noCam = document.getElementById('no-cam');
+
+  video.classList.add('loading');
+  noCam.style.display = 'none';
+
+  // Try ideal constraint → fallback to plain video:true
+  const attempts = [
+    { video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+    { video: { facingMode: { ideal: facing } } },
+    { video: true }
+  ];
+
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+
+  let got = false;
+  for (const c of attempts) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(c);
+      got = true; break;
+    } catch(e) {}
+  }
+
+  if (!got) {
+    noCam.style.display = 'flex';
+    return;
+  }
+
+  video.srcObject = stream;
+  video.onloadedmetadata = () => {
+    video.play().catch(() => {});
+    video.classList.remove('loading');
+  };
+  // Safety fallback
+  setTimeout(() => video.classList.remove('loading'), 2000);
+}
+
+async function flipCam() {
+  facing = facing === 'user' ? 'environment' : 'user';
+  const video = document.getElementById('video');
+  // Only mirror for front cam
+  video.style.transform = facing === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
+  await initCamera();
+}
+
+// ─── TAKE PHOTO ──────────────────────────────
+function takePhoto() {
+  const shutter = document.getElementById('shutter');
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const flash = document.getElementById('flash');
+
+  if (!stream) return;
+
+  shutter.classList.add('fired');
+
+  // Flash
+  flash.classList.remove('snap');
+  void flash.offsetWidth; // reflow
+  flash.classList.add('snap');
+  setTimeout(() => flash.classList.remove('snap'), 600);
+
+  // Capture
+  const w = video.videoWidth || 720;
+  const h = video.videoHeight || 1280;
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // Mirror the canvas if front cam (video is CSS-mirrored, canvas needs manual mirror)
+  if (facing === 'user') {
+    ctx.translate(w, 0); ctx.scale(-1, 1);
+  }
+  ctx.drawImage(video, 0, 0, w, h);
+
+  const dataURL = canvas.toDataURL('image/jpeg', 0.88);
+
+  // Flower shower
+  showerFlowers();
+
+  // Save & re-enable shutter
+  setTimeout(() => {
+    savePhoto(dataURL);
+    shutter.classList.remove('fired');
+  }, 2000);
+}
+
+// ─── FLOWER SHOWER ────────────────────────────
+const PETALS = ['🌸','🌹','🌺','🌷','💐','💗','🦋','✨','💕','🎀','🌼','🫧'];
+
+function showerFlowers() {
+  const container = document.getElementById('shower');
+  container.innerHTML = '';
+  const count = 70;
+  for (let i = 0; i < count; i++) {
+    setTimeout(() => {
+      const p = document.createElement('div');
+      p.className = 'petal';
+      p.textContent = PETALS[Math.floor(Math.random() * PETALS.length)];
+      p.style.left        = (Math.random() * 110 - 5) + 'vw';
+      p.style.fontSize    = (1 + Math.random() * 1.8) + 'rem';
+      const dur           = 2.2 + Math.random() * 2.2;
+      p.style.animationDuration = dur + 's';
+      p.style.animationDelay   = '0s';
+      container.appendChild(p);
+      setTimeout(() => p.remove(), dur * 1000 + 200);
+    }, i * 35);
+  }
+}
+
+// ─── STORAGE ──────────────────────────────────
+function getPhotos() {
+  try { return JSON.parse(localStorage.getItem('moments_v1')) || []; }
+  catch { return []; }
+}
+
+function savePhoto(dataURL) {
+  const photos = getPhotos();
+  photos.unshift({ src: dataURL, ts: Date.now() });
+  if (photos.length > 50) photos.pop();
+  localStorage.setItem('moments_v1', JSON.stringify(photos));
+  renderGrid();
+}
+
+function deletePhoto(idx) {
+  const photos = getPhotos();
+  photos.splice(idx, 1);
+  localStorage.setItem('moments_v1', JSON.stringify(photos));
+  renderGrid();
+}
+
+// ─── DRAWER ───────────────────────────────────
+function toggleDrawer() {
+  drawerOpen ? closeDrawer() : openDrawer();
+}
+
+function openDrawer() {
+  drawerOpen = true;
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('drawer-overlay').classList.add('open');
+  document.getElementById('menu-btn').classList.add('open');
+  renderGrid();
+}
+
+function closeDrawer() {
+  drawerOpen = false;
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawer-overlay').classList.remove('open');
+  document.getElementById('menu-btn').classList.remove('open');
+}
+
+function renderGrid() {
+  const photos = getPhotos();
+  const grid = document.getElementById('photo-grid');
+  const count = document.getElementById('drawer-count');
+
+  count.textContent = photos.length === 0 ? 'no moments yet'
+    : photos.length === 1 ? '1 moment saved'
+    : photos.length + ' moments saved';
+
+  if (!photos.length) {
+    grid.innerHTML = '<div class="empty-state">No photos yet 🌸<br>Take your first shot!</div>';
+    return;
+  }
+
+  grid.innerHTML = photos.map((p, i) => `
+    <div class="photo-thumb" style="animation-delay:${i * 0.05}s">
+      <img src="${p.src}" alt="moment ${i+1}" onclick="openLightbox('${p.src}')">
+      <button class="del-btn" onclick="event.stopPropagation(); deletePhoto(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+// ─── LIGHTBOX ─────────────────────────────────
+function openLightbox(src) {
+  const lb = document.getElementById('lightbox');
+  document.getElementById('lb-img').src = src;
+  lb.classList.add('open');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+}
+
+// ─── INIT ─────────────────────────────────────
+window.addEventListener('load', () => {
+  initCamera();
+  renderGrid();
+});
+</script>
+</body>
+  </html>
+  
